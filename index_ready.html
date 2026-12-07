@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <!-- Crucial viewport tag for mobile responsiveness -->
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+        <meta name="theme-color" content="#000000">
+        <meta name="description" content="Personal curated video playlist and learning notes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        
+        <title>Videos for me</title>
+        
+        <!-- Dynamic Manifest & Icon placeholders (populated via JS for single-file portability) -->
+        <link id="pwa-manifest" rel="manifest" href="">
+        <link id="pwa-icon" rel="icon" type="image/svg+xml" href="">
+        <link id="apple-touch-icon" rel="apple-touch-icon" href="">
+
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                background-color: #000000;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                align-items: flex-start;
+                color: pink;
+                font-family: 'IBM Plex Mono', monospace;
+                margin: 0;
+                padding: 16px;
+                min-height: 100vh;
+            }
+
+            /* Top status & controls bar */
+            header.app-bar {
+                width: 100%;
+                max-width: 1180px;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+                padding: 12px 20px;
+                margin: 10px 15px 20px 15px;
+                border-radius: 18px;
+                border: 0.5px solid rgba(255, 165, 0, 0.4);
+                background-color: #0a0a0a;
+            }
+
+            .app-title {
+                color: orange;
+                font-family: Tahoma, sans-serif;
+                font-size: 1.2rem;
+                font-weight: bold;
+                letter-spacing: 0.5px;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+
+            .controls-group {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 12px;
+            }
+
+            .progress-badge {
+                font-size: 0.85rem;
+                color: yellowgreen;
+                background: rgba(154, 205, 50, 0.12);
+                border: 0.5px solid yellowgreen;
+                padding: 5px 12px;
+                border-radius: 12px;
+            }
+
+            .btn {
+                background: transparent;
+                color: orange;
+                border: 0.5px solid orange;
+                border-radius: 12px;
+                padding: 6px 14px;
+                font-family: 'IBM Plex Mono', monospace;
+                font-size: 0.8rem;
+                cursor: pointer;
+                transition: all 0.2s ease;
+            }
+
+            .btn:hover {
+                background: orange;
+                color: black;
+            }
+
+            .btn-install {
+                background: orange;
+                color: black;
+                font-weight: 600;
+                display: none; /* Revealed automatically when browser allows PWA install */
+            }
+
+            .btn-install:hover {
+                background: #ffb732;
+            }
+
+            h2 {
+                color: orange;
+                font-family: Tahoma, sans-serif;
+                margin-top: 0;
+                letter-spacing: 0.5px;
+            }
+
+            section {
+                border-radius: 26px;
+                border-color: orange;
+                border-width: 0.5px;
+                border-style: solid;
+                padding: 22px;
+                margin: 15px;
+                width: 100%;
+                max-width: 530px;
+                background-color: #050505;
+                transition: border-color 0.2s ease;
+            }
+
+            section:hover {
+                border-color: #ffc04d;
+            }
+
+            /* Video item row layout for clean mobile wrapping and larger touch targets */
+            .video-item {
+                margin: 18px 0;
+                display: flex;
+                align-items: flex-start;
+                gap: 10px;
+                line-height: 1.45;
+            }
+
+            .item-num {
+                color: pink;
+                flex-shrink: 0;
+                user-select: none;
+            }
+
+            section a {
+                text-decoration-line: none;
+                color: whitesmoke;
+                font-family: 'IBM Plex Mono', monospace;
+                word-break: break-word;
+                transition: color 0.2s ease, opacity 0.2s ease;
+            }
+
+            section a:hover {
+                text-decoration-line: underline;
+                color: orange;
+            }
+
+            /* Visual feedback when a video is ticked/completed */
+            .video-item.completed a {
+                text-decoration: line-through;
+                color: #777777;
+            }
+
+            .video-item.completed .item-num {
+                color: #666666;
+            }
+
+            input[type="checkbox"] {
+                margin: 3px 2px 0 0;
+                transform: scale(1.25);
+                accent-color: orange;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+
+            #blog {
+                color: yellowgreen;
+                line-height: 25px;
+            }
+
+            #main_topic {
+                background-color: rgb(66, 58, 60);
+                padding: 9px 12px;
+                border-radius: 8px;
+                display: inline-block;
+            }
+
+            /* Toast notification for save confirmation & offline status */
+            #toast {
+                position: fixed;
+                bottom: 20px;
+                right: 20px;
+                background-color: #161616;
+                color: yellowgreen;
+                border: 0.5px solid yellowgreen;
+                padding: 10px 16px;
+                border-radius: 14px;
+                font-size: 0.82rem;
+                opacity: 0;
+                pointer-events: none;
+                transform: translateY(10px);
+                transition: opacity 0.25s ease, transform 0.25s ease;
+                z-index: 999;
+            }
+
+            #toast.show {
+                opacity: 1;
+                transform: translateY(0);
+            }
+
+            /* Mobile responsiveness adjustments */
+            @media (max-width: 600px) {
+                body {
+                    padding: 10px;
+                }
+
+                header.app-bar {
+                    margin: 5px 5px 15px 5px;
+                    padding: 12px 15px;
+                }
+
+                section {
+                    margin: 10px 5px;
+                    padding: 18px 16px;
+                    border-radius: 20px;
+                }
+
+                .video-item {
+                    margin: 16px 0;
+                    font-size: 0.92rem;
+                }
+
+                input[type="checkbox"] {
+                    transform: scale(1.35);
+                    margin-top: 4px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <!-- Top Header with Progress Tracker, PWA Install Button, and Backup/Restore -->
+        <header class="app-bar">
+            <div class="app-title">
+                <span>▶ VIDEOS FOR ME</span>
+            </div>
+            <div class="controls-group">
+                <span id="progress-counter" class="progress-badge">0 / 0 Done</span>
+                <button id="install-btn" class="btn btn-install" title="Install App on Device">Install App</button>
+                <button id="export-btn" class="btn" title="Copy backup code to clipboard">Backup</button>
+                <button id="import-btn" class="btn" title="Restore progress from backup code">Restore</button>
+            </div>
+        </header>
+
+        <section id="academics">
+            <h2>ACADEMICS</h2>
+            <div class="video-item"><input type="checkbox"><span class="item-num">1.</span> <a href="https://youtu.be/nIABz0Z4IRA" target="_blank" rel="noopener">How to Learn So Fast People Assume You're Naturally Gifted</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">2.</span> <a href="https://youtu.be/bLPJPKEBu58" target="_blank" rel="noopener">The Art of Becoming Self-Educated.</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">3.</span> <a href="https://youtu.be/ixpNXXvjk1Y" target="_blank" rel="noopener">Having fun will make you more successful</a></div>
+        </section>
+
+        <section id="changing-self">
+            <h2>SELF IMPROVEMENTS</h2>
+            <div class="video-item"><input type="checkbox"><span class="item-num">1.</span> <a href="https://youtu.be/O5Awm1LSKg8" target="_blank" rel="noopener">The infinite beauty hidden in your life</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">2.</span> <a href="https://youtu.be/HvUCDdfzANw" target="_blank" rel="noopener">How to Change Your Brain & Increase Neuroplasticity at Any Age | Dr. Andrew Huberman</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">3.</span> <a href="https://youtu.be/8GUNhGRlQDU" target="_blank" rel="noopener">How To Reprogram Your Dopamine To Crave Hard Work</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">4.</span> <a href="https://youtu.be/lEjTMEGBFbM" target="_blank" rel="noopener">Conquer Yourself</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">5.</span> <a href="https://youtu.be/MGChzvrDBhM" target="_blank" rel="noopener">The Philosopher Who Can Solve Your Existential Anxiety</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">6.</span> <a href="https://youtu.be/WCIiwC4ArvU" target="_blank" rel="noopener">You cannot live like this forever.</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">7.</span> <a href="https://youtu.be/ypQ0S6SrU7c" target="_blank" rel="noopener">How to Live While Falling Apart?</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">8.</span> <a href="https://youtu.be/csIW4W_DYX4" target="_blank" rel="noopener">PHILOSOPHY - Aristotle</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">10.</span> <a href="https://youtu.be/4_lsxy5fsac" target="_blank" rel="noopener">The Highest State a Human Can Reach</a></div>
+        </section>
+
+        <section id="learning">  
+            <h2>META LEARNING</h2>
+            <div class="video-item"><input type="checkbox"><span class="item-num">1.</span> <a href="https://youtu.be/a3UU__BtCVQ" target="_blank" rel="noopener">The 3 Types Of Intelligence You NEED To Master Life.</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">2.</span> <a href="https://youtu.be/Vlie1I8mtlA" target="_blank" rel="noopener">Stop Trying To Be Smart.</a></div>
+        </section>
+
+        <section id="wealth">
+            <h2>WEATLH</h2>
+            <div class="video-item"><input type="checkbox"><span class="item-num">1.</span> <a href="https://youtu.be/3VTeGIy_3YI" target="_blank" rel="noopener">The 5 AM Mindset | Jim Rohn Motivation.</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">2.</span> <a href="https://youtu.be/EC7lLmwHloo" target="_blank" rel="noopener">if You are Stressed About Your Future, Watch This</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">3.</span> <a href="https://youtu.be/Njs-eRpeP9Q" target="_blank" rel="noopener">What is Liquidity? - ICT Concepts</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">4.</span> <a href="https://youtu.be/hqvMBGpslH4" target="_blank" rel="noopener">Arjo's World of Fair Value Gaps</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">5.</span> <a href="https://youtu.be/7facFfjQ0UE" target="_blank" rel="noopener">How To Enter and Exit Trades Like a Professional</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">6.</span> <a href="https://youtu.be/dtsrR8dX2Ro" target="_blank" rel="noopener">Intro to Futures Trading and Prop Firms</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">7.</span> <a href="https://youtu.be/vbM2R2CM96Q" target="_blank" rel="noopener">Ultimate Beginners Guide To Price Action Trading (Full Course: Beginner To Advanced)</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">8.</span> <a href="https://youtu.be/drGsHtoL78Q" target="_blank" rel="noopener">Futures Trading Risk 101: Risk Management | NinjaTrader</a></div>
+        </section>
+
+        <section id="habits">
+            <h2>HABITS</h2>
+            <div class="video-item"><input type="checkbox"><span class="item-num">1.</span> <a href="https://www.facebook.com/share/r/1DhUBZymbp/" target="_blank" rel="noopener">21 rules for riches.</a></div>
+            <div class="video-item"><input type="checkbox"><span class="item-num">2.</span> <a href="https://youtu.be/vvLRZOHdNqA" target="_blank" rel="noopener">The Art of Not Trying</a></div>
+        </section>
+
+        <section id="blog">
+            <div class="ACADEMICS">
+                <h2>ACADEMICS | notes |</h2>
+                the explanation of <span style="color:crimson; font-weight:bold;">1. How to Learn So Fast People Assume You're Naturally Gifted</span><br><br>
+                <span id="main_topic">Explanation : The Confusion Compass</span><br><br> Ask questions about the topic and be confused. Slowly, answer those questions then make sure to connect all the question's
+                answer and see how they relate. Even, if you aren't really confuss, and still getting it all together, you will still say to ask insane questions, as <b>if you
+                ain't confussed when learning, you are not learning properly.</b> And when done, Learning, make sure to explain it in plain language, in easy terms.
+            </div>
+        </section>
+
+        <!-- Non-intrusive toast feedback -->
+        <div id="toast">Saved to device</div>
+
+        <script>
+            (function () {
+                const STORAGE_KEY = 'videos_for_me_checked_v1';
+                const toastEl = document.getElementById('toast');
+                const counterEl = document.getElementById('progress-counter');
+                let toastTimer = null;
+
+                // Show brief status toast
+                function showToast(message) {
+                    toastEl.textContent = message;
+                    toastEl.classList.add('show');
+                    clearTimeout(toastTimer);
+                    toastTimer = setTimeout(() => {
+                        toastEl.classList.remove('show');
+                    }, 2000);
+                }
+
+                // Load saved dictionary { [videoUrl]: true } from localStorage
+                function loadSavedState() {
+                    try {
+                        const raw = localStorage.getItem(STORAGE_KEY);
+                        return raw ? JSON.parse(raw) : {};
+                    } catch (err) {
+                        console.warn('LocalStorage unavailable:', err);
+                        return {};
+                    }
+                }
+
+                // Save current dictionary to localStorage
+                function saveState(state) {
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                        showToast('Saved to device');
+                    } catch (err) {
+                        console.error('Failed to save to LocalStorage:', err);
+                        showToast('Storage error');
+                    }
+                }
+
+                // Update the "X / Y Done" badge in the top bar
+                function updateCounter() {
+                    const checkboxes = document.querySelectorAll('section input[type="checkbox"]');
+                    const checkedCount = Array.from(checkboxes).filter(cb => cb.checked).length;
+                    counterEl.textContent = `${checkedCount} / ${checkboxes.length} Done`;
+                }
+
+                // Initialize checkboxes using each item's unique video URL as its permanent key
+                // (Using the URL means even if you reorder or add new videos later, existing ticks stay intact!)
+                function initCheckboxes() {
+                    const savedState = loadSavedState();
+                    const items = document.querySelectorAll('.video-item');
+
+                    items.forEach((item, index) => {
+                        const checkbox = item.querySelector('input[type="checkbox"]');
+                        const link = item.querySelector('a');
+                        if (!checkbox) return;
+
+                        // Unique key based on href (fallback to index if no link)
+                        const itemKey = link ? link.getAttribute('href') : `item_${index}`;
+                        checkbox.dataset.key = itemKey;
+
+                        // Restore ticked state
+                        if (savedState[itemKey]) {
+                            checkbox.checked = true;
+                            item.classList.add('completed');
+                        }
+
+                        // Listen for tick/untick
+                        checkbox.addEventListener('change', () => {
+                            const currentState = loadSavedState();
+                            if (checkbox.checked) {
+                                currentState[itemKey] = true;
+                                item.classList.add('completed');
+                            } else {
+                                delete currentState[itemKey];
+                                item.classList.remove('completed');
+                            }
+                            saveState(currentState);
+                            updateCounter();
+                        });
+                    });
+
+                    updateCounter();
+                }
+
+                // Optional Sync Helpers: Export/Import progress between Windows & Android
+                document.getElementById('export-btn').addEventListener('click', async () => {
+                    const data = localStorage.getItem(STORAGE_KEY) || '{}';
+                    try {
+                        await navigator.clipboard.writeText(data);
+                        showToast('Backup copied to clipboard!');
+                    } catch (e) {
+                        prompt('Copy your backup data below:', data);
+                    }
+                });
+
+                document.getElementById('import-btn').addEventListener('click', () => {
+                    const input = prompt('Paste your backup JSON data here:');
+                    if (!input) return;
+                    try {
+                        const parsed = JSON.parse(input);
+                        if (typeof parsed === 'object' && parsed !== null) {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+                            location.reload();
+                        } else {
+                            showToast('Invalid backup format');
+                        }
+                    } catch (e) {
+                        showToast('Invalid JSON backup');
+                    }
+                });
+
+                // =========================================================
+                // PWA SETUP (Single-File Manifest + Service Worker)
+                // =========================================================
+                function setupPWA() {
+                    // 1. Generate an embedded SVG app icon (Black & Orange play emblem)
+                    const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+                        <rect width="512" height="512" rx="110" fill="#000000"/>
+                        <rect x="16" y="16" width="480" height="480" rx="96" fill="none" stroke="#FFA500" stroke-width="16"/>
+                        <polygon points="195,150 365,256 195,362" fill="#FFA500"/>
+                    </svg>`;
+                    const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+                    document.getElementById('pwa-icon').href = iconUrl;
+                    document.getElementById('apple-touch-icon').href = iconUrl;
+
+                    // 2. Create dynamic Web App Manifest via Blob URL
+                    const manifest = {
+                        name: 'Videos for me',
+                        short_name: 'Videos',
+                        description: 'Personal curated video playlist and learning notes',
+                        start_url: window.location.href,
+                        display: 'standalone',
+                        background_color: '#000000',
+                        theme_color: '#000000',
+                        orientation: 'any',
+                        icons: [
+                            {
+                                src: iconUrl,
+                                sizes: '192x192',
+                                type: 'image/svg+xml',
+                                purpose: 'any maskable'
+                            },
+                            {
+                                src: iconUrl,
+                                sizes: '512x512',
+                                type: 'image/svg+xml',
+                                purpose: 'any maskable'
+                            }
+                        ]
+                    };
+
+                    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                    document.getElementById('pwa-manifest').href = URL.createObjectURL(manifestBlob);
+
+                    // 3. Register an inline Service Worker for Offline Caching (works when served over HTTPS or localhost)
+                    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+                        const swCode = `
+                            const CACHE_NAME = 'videos-for-me-cache-v1';
+                            self.addEventListener('install', (event) => {
+                                self.skipWaiting();
+                                event.waitUntil(
+                                    caches.open(CACHE_NAME).then((cache) => cache.addAll([self.location.href]).catch(() => {}))
+                                );
+                            });
+                            self.addEventListener('activate', (event) => {
+                                event.waitUntil(self.clients.claim());
+                            });
+                            self.addEventListener('fetch', (event) => {
+                                if (event.request.method !== 'GET') return;
+                                event.respondWith(
+                                    fetch(event.request)
+                                        .then((response) => {
+                                            const copy = response.clone();
+                                            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                                            return response;
+                                        })
+                                        .catch(() => caches.match(event.request))
+                                );
+                            });
+                        `;
+                        try {
+                            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                            const swUrl = URL.createObjectURL(swBlob);
+                            navigator.serviceWorker.register(swUrl).catch(() => {});
+                        } catch (e) {
+                            // Ignore SW registration errors on local file:// protocol
+                        }
+                    }
+
+                    // 4. Handle "Install App" prompt on Android Chrome & Windows Edge/Chrome
+                    let deferredPrompt = null;
+                    const installBtn = document.getElementById('install-btn');
+
+                    window.addEventListener('beforeinstallprompt', (e) => {
+                        e.preventDefault();
+                        deferredPrompt = e;
+                        installBtn.style.display = 'inline-block';
+                    });
+
+                    installBtn.addEventListener('click', async () => {
+                        if (!deferredPrompt) return;
+                        deferredPrompt.prompt();
+                        const { outcome } = await deferredPrompt.userChoice;
+                        if (outcome === 'accepted') {
+                            installBtn.style.display = 'none';
+                        }
+                        deferredPrompt = null;
+                    });
+                }
+
+                // Boot application
+                initCheckboxes();
+                setupPWA();
+            })();
+        </script>
+    </body>
+</html>
